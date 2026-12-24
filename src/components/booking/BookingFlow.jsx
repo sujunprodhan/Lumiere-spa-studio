@@ -102,7 +102,7 @@ export default function BookingFlow({ services = [] }) {
   useEffect(() => {
     if (user) {
       if (!guestName && user.name) setGuestName(user.name);
-      if (!guestEmail && user.email) setGuestEmail(user.email);
+      if (user.email) setGuestEmail(user.email);
     }
   }, [user]);
 
@@ -162,7 +162,7 @@ export default function BookingFlow({ services = [] }) {
         timeSlot: selectedTimeSlot,
         practitioner: selectedPractitioner,
         guestName,
-        guestEmail,
+        guestEmail: user?.email || guestEmail,
         guestPhone,
         scentPreference: selectedScent,
         specialNotes: `Pressure: ${pressurePreference}. ${specialNotes}`.trim(),
@@ -812,10 +812,18 @@ export default function BookingFlow({ services = [] }) {
                         <input
                           type="email"
                           required
-                          value={guestEmail}
-                          onChange={(e) => setGuestEmail(e.target.value)}
+                          value={user?.email || guestEmail}
+                          readOnly={Boolean(user?.email)}
+                          disabled={Boolean(user?.email)}
+                          onChange={(e) => {
+                            if (!user?.email) setGuestEmail(e.target.value);
+                          }}
                           placeholder="camilla@example.com"
-                          className="w-full bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl pl-10 pr-4 py-2.5 text-sm text-zinc-900 dark:text-white focus:outline-none focus:border-[#580F41]"
+                          className={`w-full border border-zinc-200 dark:border-zinc-700 rounded-xl pl-10 pr-4 py-2.5 text-sm focus:outline-none ${
+                            user?.email
+                              ? 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 cursor-not-allowed'
+                              : 'bg-zinc-50 dark:bg-zinc-800/60 text-zinc-900 dark:text-white focus:border-[#580F41]'
+                          }`}
                         />
                       </div>
                     </div>

@@ -18,7 +18,29 @@ export async function registerUser({ name, email, password }) {
 
     const existingUser = await userCollection.findOne({ email: normalizedEmail });
     if (existingUser) {
-      return { success: false, message: 'An account with this email already exists.' };
+      if (existingUser.password) {
+        return { success: false, message: 'An account with this email already exists.' };
+      }
+
+      const salt = await bcrypt.genSalt(10);
+      const hashedPassword = await bcrypt.hash(password, salt);
+
+      await userCollection.updateOne(
+        { _id: existingUser._id },
+        {
+          $set: {
+            password: hashedPassword,
+            name: existingUser.name || name.trim(),
+          },
+          $addToSet: { providers: 'credentials' },
+        }
+      );
+
+      return {
+        success: true,
+        message: 'Password linked to your existing account! Welcome to Lumiere.',
+        userId: existingUser._id.toString(),
+      };
     }
 
     const salt = await bcrypt.genSalt(10);
@@ -28,6 +50,8 @@ export async function registerUser({ name, email, password }) {
       name: name.trim(),
       email: normalizedEmail,
       password: hashedPassword,
+      provider: 'credentials',
+      providers: ['credentials'],
       role: 'user',
       createdAt: new Date(),
     };

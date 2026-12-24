@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect } from 'react';
 import { SessionProvider, useSession, signOut } from 'next-auth/react';
 
 const AuthContext = createContext({
@@ -8,49 +8,45 @@ const AuthContext = createContext({
   isLoading: true,
   login: () => {},
   logout: () => {},
+  updateSession: async () => {},
   session: null,
   status: 'loading',
 });
 
 const AuthInnerProvider = ({ children }) => {
-  const { data: session, status } = useSession();
-  const [localUser, setLocalUser] = useState(() => {
-    if (typeof window !== 'undefined') {
+  const { data: session, status, update } = useSession();
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && (status === 'unauthenticated' || session?.error === 'UserDeleted')) {
       try {
-        const stored = localStorage.getItem('lumiere_user');
-        return stored ? JSON.parse(stored) : null;
+        localStorage.removeItem('lumiere_user');
       } catch (e) {
-        return null;
+        // ignore storage errors
       }
     }
-    return null;
-  });
+    if (session?.error === 'UserDeleted') {
+      signOut({ redirect: false });
+    }
+  }, [status, session?.error]);
 
-  const user = session?.user
-    ? {
-        id: session.user.id || '',
-        name: session.user.name,
-        email: session.user.email,
-        role: session.user.role || 'user',
-        image: session.user.image,
-      }
-    : localUser;
+  const user =
+    session?.user && session?.error !== 'UserDeleted'
+      ? {
+          id: session.user.id || '',
+          name: session.user.name,
+          email: session.user.email,
+          role: session.user.role || 'user',
+          image: session.user.image,
+          provider: session.user.provider || 'credentials',
+          hasPassword: Boolean(session.user.hasPassword),
+        }
+      : null;
 
   const isLoading = status === 'loading';
 
-  const login = (userData) => {
-    setLocalUser(userData);
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('lumiere_user', JSON.stringify(userData));
-      } catch (error) {
-        console.error('Failed to save user session:', error);
-      }
-    }
-  };
+  const login = () => {};
 
   const logout = async () => {
-    setLocalUser(null);
     if (typeof window !== 'undefined') {
       try {
         localStorage.removeItem('lumiere_user');
@@ -62,7 +58,7 @@ const AuthInnerProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, logout, session, status }}>
+    <AuthContext.Provider value={{ user, isLoading, login, logout, updateSession: update, session, status }}>
       {children}
     </AuthContext.Provider>
   );

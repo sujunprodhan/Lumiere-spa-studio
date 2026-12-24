@@ -1,6 +1,8 @@
 'use server';
 
 import { collections, dbConnect } from '@/lib/dbConnect';
+import { authOptions } from '@/lib/authOptions';
+import { getServerSession } from 'next-auth';
 import { ObjectId } from 'mongodb';
 import { sendBookingEmail, generateScheduleInvoiceHtml } from '@/lib/emailService';
 
@@ -31,6 +33,9 @@ export async function createBooking(bookingData) {
       };
     }
 
+    const session = await getServerSession(authOptions);
+    const lockedEmail = session?.user?.email?.toLowerCase().trim() || guestEmail?.toLowerCase().trim();
+
     if (!serviceTitle || !appointmentDate || !timeSlot || !guestName || !guestEmail || !guestPhone) {
       return {
         success: false,
@@ -55,7 +60,7 @@ export async function createBooking(bookingData) {
       timeSlot,
       practitioner,
       guestName: guestName.trim(),
-      guestEmail: guestEmail.toLowerCase().trim(),
+      guestEmail: lockedEmail,
       guestPhone: guestPhone.trim(),
       scentPreference,
       specialNotes: specialNotes.trim(),
@@ -66,7 +71,7 @@ export async function createBooking(bookingData) {
       emailNotification: {
         sent: true,
         dispatchedAt: new Date().toISOString(),
-        recipient: guestEmail.toLowerCase().trim(),
+        recipient: lockedEmail,
       },
     };
 

@@ -44,14 +44,19 @@ export default function AdminBookingManager() {
     try {
       setIsLoading(true);
       const res = await getAllBookingsAdmin();
-      if (res.success) {
+      if (res?.success) {
         setBookings(res.bookings || []);
       } else {
-        setToastMessage({ type: 'error', text: res.message || 'Failed to load bookings.' });
+        setToastMessage({ type: 'error', text: res?.message || 'Failed to load bookings.' });
       }
     } catch (err) {
       console.error('Error fetching admin bookings:', err);
-      setToastMessage({ type: 'error', text: 'Error connecting to database.' });
+      setToastMessage({
+        type: 'error',
+        text: err?.message
+          ? `Database error: ${err.message}`
+          : 'Error connecting to database. Please refresh and try again.',
+      });
     } finally {
       setIsLoading(false);
     }

@@ -8,14 +8,16 @@ import { Mail, Lock, Eye, EyeOff, ArrowRight, AlertCircle, CheckCircle2, ShieldC
 import { FaGithub } from 'react-icons/fa';
 import { signIn } from 'next-auth/react';
 import { useAuth } from '@/context/AuthContext';
+import { getOAuthErrorMessage, signInWithSocialProvider } from '@/lib/socialAuth';
 
 const LoginForm = () => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams?.get('redirect') || '/dashboard';
+  const authError = searchParams?.get('error');
   const { login } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
-  const [serverError, setServerError] = useState('');
+  const [serverError, setServerError] = useState(() => getOAuthErrorMessage(authError));
   const [serverSuccess, setServerSuccess] = useState('');
 
   const {
@@ -60,9 +62,10 @@ const LoginForm = () => {
   const handleSocialLogin = async (provider) => {
     setServerError('');
     try {
-      await signIn(provider.toLowerCase(), {
-        callbackUrl: redirectUrl,
-      });
+      const result = await signInWithSocialProvider(provider, redirectUrl);
+      if (!result.ok) {
+        setServerError(result.error);
+      }
     } catch (err) {
       setServerError(`Failed to sign in with ${provider}.`);
     }

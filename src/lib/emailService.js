@@ -1,9 +1,7 @@
 import nodemailer from 'nodemailer';
 import { collections, dbConnect } from '@/lib/dbConnect';
 
-/**
- * Generate a luxury HTML email for appointment confirmation and schedule invoice.
- */
+
 export function generateScheduleInvoiceHtml(booking) {
   const {
     bookingCode,
@@ -38,13 +36,13 @@ export function generateScheduleInvoiceHtml(booking) {
     year: 'numeric',
   });
 
-    const isConfirmed = booking.status === 'confirmed';
-    const statusBadgeText = isConfirmed ? 'Confirmed & Guaranteed' : 'Pending Admin Confirmation';
-    const statusBadgeStyle = isConfirmed
-      ? 'background: #dcfce7; color: #15803d;'
-      : 'background: #fef3c7; color: #92400e;';
+  const isConfirmed = booking.status === 'confirmed';
+  const statusBadgeText = isConfirmed ? 'Confirmed & Guaranteed' : 'Pending Admin Confirmation';
+  const statusBadgeStyle = isConfirmed
+    ? 'background: #dcfce7; color: #15803d;'
+    : 'background: #fef3c7; color: #92400e;';
 
-    return `
+  return `
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -216,11 +214,10 @@ export function generateScheduleInvoiceHtml(booking) {
     <div class="content">
       <h3 class="greeting">Dear ${guestName},</h3>
       <p class="intro-text">
-        ${
-          isConfirmed
-            ? 'Your personalized sanctuary ritual has been officially confirmed by our concierge team. Below are your scheduled appointment details and confirmed invoice.'
-            : 'Your sanctuary reservation request has been received and logged in our system. Below are your requested schedule details and itemized invoice awaiting final concierge approval.'
-        }
+        ${isConfirmed
+      ? 'Your personalized sanctuary ritual has been officially confirmed by our concierge team. Below are your scheduled appointment details and confirmed invoice.'
+      : 'Your sanctuary reservation request has been received and logged in our system. Below are your requested schedule details and itemized invoice awaiting final concierge approval.'
+    }
       </p>
 
       <div class="info-card">
@@ -252,15 +249,14 @@ export function generateScheduleInvoiceHtml(booking) {
           <span class="info-label">Aroma Essence:</span>
           <span class="info-value">${scentPreference || 'Wild Lavender & Bergamot'}</span>
         </div>
-        ${
-          specialNotes
-            ? `
+        ${specialNotes
+      ? `
         <div class="info-row">
           <span class="info-label">Special Notes:</span>
           <span class="info-value">${specialNotes}</span>
         </div>`
-            : ''
-        }
+      : ''
+    }
       </div>
 
       <h4 style="font-size: 14px; font-weight: 700; color: #18181b; margin: 24px 0 10px 0;">
@@ -333,9 +329,6 @@ export function generateScheduleInvoiceHtml(booking) {
 `;
 }
 
-/**
- * Dispatch booking confirmation email and invoice.
- */
 export async function sendBookingEmail(booking) {
   try {
     const { guestEmail, guestName, serviceTitle, bookingCode } = booking;
@@ -347,12 +340,17 @@ export async function sendBookingEmail(booking) {
 
     const { transporter, isRealSmtp, emailFrom } = getMailTransporter();
 
+    const isConfirmed = booking.status === 'confirmed';
     const mailOptions = {
       from: emailFrom,
       to: guestEmail,
-      subject: `Confirmed Schedule & Invoice: ${serviceTitle} [Ref: ${bookingCode}]`,
+      subject: isConfirmed
+        ? `Confirmed Schedule & Invoice: ${serviceTitle} [Ref: ${bookingCode}]`
+        : `Booking Request Received: ${serviceTitle} [Ref: ${bookingCode}]`,
       html: htmlContent,
-      text: `Dear ${guestName},\n\nYour appointment for ${serviceTitle} on ${booking.appointmentDate} at ${booking.timeSlot} is confirmed.\n\nBooking Reference: ${bookingCode}\nTotal: $${(Number(booking.servicePrice) * 1.08).toFixed(0)}\n\nThank you for choosing Lumiere Spa Studio.`,
+      text: isConfirmed
+        ? `Dear ${guestName},\n\nYour appointment for ${serviceTitle} on ${booking.appointmentDate} at ${booking.timeSlot} is confirmed.\n\nBooking Reference: ${bookingCode}\nTotal: $${(Number(booking.servicePrice) * 1.08).toFixed(0)}\n\nThank you for choosing Lumiere Spa Studio.`
+        : `Dear ${guestName},\n\nWe have received your booking request for ${serviceTitle} on ${booking.appointmentDate} at ${booking.timeSlot}. It is currently pending admin confirmation.\n\nBooking Reference: ${bookingCode}\nTotal: $${(Number(booking.servicePrice) * 1.08).toFixed(0)}\n\nWe will send you another email once our concierge confirms your appointment.`,
     };
 
     const info = await transporter.sendMail(mailOptions);
@@ -390,9 +388,6 @@ export async function sendBookingEmail(booking) {
   }
 }
 
-/**
- * Helper to build Nodemailer Transporter supporting Gmail and Custom SMTP.
- */
 export function getMailTransporter() {
   const smtpHost = process.env.SMTP_HOST;
   const smtpPort = process.env.SMTP_PORT;
@@ -414,7 +409,6 @@ export function getMailTransporter() {
     };
   }
 
-  // If using Gmail, 'service: gmail' ensures optimal TLS & port handling
   if (smtpHost === 'smtp.gmail.com' || (!smtpHost && smtpUser.includes('@gmail.com'))) {
     return {
       transporter: nodemailer.createTransport({
@@ -444,9 +438,6 @@ export function getMailTransporter() {
   };
 }
 
-/**
- * General-purpose email sender (for welcome emails, notifications, etc.)
- */
 export async function sendCustomEmail({ to, subject, html, text }) {
   try {
     if (!to) {

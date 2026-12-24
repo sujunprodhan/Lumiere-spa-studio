@@ -26,7 +26,9 @@ export const authOptions = {
         }
 
         if (!user.password) {
-          throw new Error('This account was created via social login. Please sign in with Google/GitHub.');
+          throw new Error(
+            'No password is set for this account yet. Sign in with Google and set a password in your Dashboard (or link one on the Register page).'
+          );
         }
 
         const isPasswordMatch = await bcrypt.compare(credentials.password, user.password);
@@ -39,6 +41,8 @@ export const authOptions = {
           name: user.name,
           email: user.email,
           role: user.role || 'user',
+          provider: 'credentials',
+          hasPassword: true,
         };
       },
     }),
@@ -47,6 +51,9 @@ export const authOptions = {
           GoogleProvider({
             clientId: process.env.GOOGLE_CLIENT_ID,
             clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+            httpOptions: {
+              timeout: 10000,
+            },
           }),
         ]
       : []),
@@ -55,6 +62,9 @@ export const authOptions = {
           GitHubProvider({
             clientId: process.env.GITHUB_ID,
             clientSecret: process.env.GITHUB_SECRET,
+            httpOptions: {
+              timeout: 10000,
+            },
           }),
         ]
       : []),
@@ -65,6 +75,9 @@ export const authOptions = {
         try {
           const userCollection = dbConnect(collections.USERS);
           const normalizedEmail = user.email?.toLowerCase().trim();
+          if (!normalizedEmail) {
+            return false;
+          }
           const existingUser = await userCollection.findOne({ email: normalizedEmail });
 
           if (!existingUser) {
@@ -73,14 +86,29 @@ export const authOptions = {
               email: normalizedEmail,
               image: user.image || '',
               provider: account.provider,
+              providers: [account.provider],
               role: 'user',
               createdAt: new Date(),
             });
             user.id = insertResult.insertedId.toString();
             user.role = 'user';
+            user.provider = account.provider;
+            user.hasPassword = false;
           } else {
+            await userCollection.updateOne(
+              { _id: existingUser._id },
+              {
+                $addToSet: { providers: account.provider },
+                $set: {
+                  provider: account.provider,
+                  ...(user.image && !existingUser.image ? { image: user.image } : {}),
+                },
+              }
+            );
             user.id = existingUser._id.toString();
             user.role = existingUser.role || 'user';
+            user.provider = account.provider;
+            user.hasPassword = Boolean(existingUser.password);
           }
         } catch (error) {
           console.error('Error syncing social user to DB:', error);
@@ -88,28 +116,48 @@ export const authOptions = {
       }
       return true;
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, account }) {
       if (user) {
         token.id = user.id;
         token.role = user.role || 'user';
-      } else if (!token.role && token.email) {
+        token.provider = account?.provider || user.provider || 'credentials';
+        token.hasPassword = Boolean(user.hasPassword);
+        token.userDeleted = false;
+      } else if (token.email) {
         try {
           const userCollection = dbConnect(collections.USERS);
-          const dbUser = await userCollection.findOne({ email: token.email.toLowerCase().trim() });
-          if (dbUser) {
-            token.id = dbUser._id.toString();
-            token.role = dbUser.role || 'user';
+          const dbUser = await userCollection.findOne(
+            { email: token.email.toLowerCase().trim() },
+            { projection: { _id: 1, role: 1, provider: 1, password: 1 } }
+          );
+          if (!dbUser) {
+            token.userDeleted = true;
+            return token;
           }
+          token.id = dbUser._id.toString();
+          token.role = dbUser.role || 'user';
+          token.provider = token.provider || dbUser.provider || 'credentials';
+          token.hasPassword = Boolean(dbUser.password);
+          token.userDeleted = false;
         } catch (error) {
-          console.error('Error attaching role to token:', error);
+          console.error('Error verifying user in token:', error);
         }
       }
       return token;
     },
     async session({ session, token }) {
+      if (token?.userDeleted || !token?.id) {
+        return {
+          expires: session?.expires,
+          user: null,
+          error: 'UserDeleted',
+        };
+      }
       if (session?.user) {
         session.user.id = token.id;
         session.user.role = token.role || 'user';
+        session.user.provider = token.provider || 'credentials';
+        session.user.hasPassword = Boolean(token.hasPassword);
       }
       return session;
     },
@@ -120,5 +168,6 @@ export const authOptions = {
   pages: {
     signIn: '/login',
   },
+  debug: process.env.NODE_ENV === 'development',
   secret: process.env.NEXTAUTH_SECRET,
 };

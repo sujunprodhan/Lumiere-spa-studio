@@ -5,6 +5,7 @@ import NavLink from '@/components/buttons/NavLink';
 import Link from 'next/link';
 import Container from './Container';
 import { useAuth } from '@/context/AuthContext';
+import { formatProviderName } from '@/lib/socialAuth';
 import { useRouter } from 'next/navigation';
 import {
   User,
@@ -94,7 +95,7 @@ const Navbar = () => {
             <ul className="flex items-center space-x-8">{navItem}</ul>
           </div>
 
-          <div className="hidden md:flex flex-1 justify-end items-center space-x-4 min-h-[44px]">
+          <div className="hidden md:flex flex-1 justify-end items-center space-x-4 min-h-11">
             {!mounted ? (
               <div className="w-28 h-9" />
             ) : user ? (
@@ -113,7 +114,7 @@ const Navbar = () => {
                       {user.name}
                     </span>
                     <span className="text-[10px] text-rose-600 dark:text-rose-400 font-medium">
-                      Member
+                      {user?.role === 'admin' || user?.email === 'jabiq@mailinator.com' ? 'Admin' : 'Member'}
                     </span>
                   </div>
 
@@ -134,9 +135,18 @@ const Navbar = () => {
                       <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
                         {user.email}
                       </p>
-                      <div className="mt-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/40 text-[10px] font-medium text-[#580F41] dark:text-rose-300">
-                        <Sparkles className="w-2.5 h-2.5 text-amber-500" />
-                        <span>Sanctuary Tier Member</span>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-950/40 text-[10px] font-medium text-[#580F41] dark:text-rose-300">
+                          <Sparkles className="w-2.5 h-2.5 text-amber-500" />
+                          <span>
+                            {user?.role === 'admin' || user?.email === 'jabiq@mailinator.com'
+                              ? 'Sanctuary Admin'
+                              : 'Sanctuary Tier Member'}
+                          </span>
+                        </div>
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-[10px] font-medium text-zinc-600 dark:text-zinc-300">
+                          {formatProviderName(user.provider)}
+                        </span>
                       </div>
                     </div>
 
